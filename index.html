@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --surface3: #22222f;
+    --accent: #7c5cfc;
+    --accent2: #fc5c7d;
+    --gold: #f5c842;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --border: rgba(124,92,252,0.15);
+    --glow: rgba(124,92,252,0.3);
+    --danger: #fc5c5c;
+    --success: #5cfca0;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* ─── BACKGROUND ─── */
+  .bg-mesh {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 10%, rgba(124,92,252,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 90%, rgba(252,92,125,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 60% at 50% 50%, rgba(245,200,66,0.04) 0%, transparent 70%);
+  }
+
+  /* ─── SCREENS ─── */
+  .screen { position: relative; z-index: 1; width: 100%; max-width: 400px; padding: 12px; }
+  .screen.hidden { display: none !important; }
+
+  /* ─── CALCULATOR ─── */
+  #calc-screen {
+    background: linear-gradient(145deg, #16161f, #0f0f18);
+    border-radius: 28px;
+    border: 1px solid rgba(255,255,255,0.06);
+    box-shadow: 0 30px 80px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.03);
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .calc-display {
+    padding: 28px 24px 16px;
+    text-align: right;
+    background: linear-gradient(180deg, #0d0d15 0%, #12121c 100%);
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+
+  .calc-expression {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+    min-height: 20px;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+
+  .calc-result {
+    font-family: 'Space Mono', monospace;
+    font-size: 48px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -1px;
+    transition: all 0.15s ease;
+    word-break: break-all;
+  }
+
+  .calc-result.pulse { color: var(--accent); transform: scale(1.02); }
+
+  .calc-secret-hint {
+    font-size: 10px;
+    color: rgba(124,92,252,0.3);
+    text-align: center;
+    padding: 4px 0 0;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .calc-buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: rgba(255,255,255,0.03);
+  }
+
+  .calc-btn {
+    padding: 22px 0;
+    font-size: 20px;
+    font-weight: 600;
+    font-family: 'Space Mono', monospace;
+    border: none;
+    cursor: pointer;
+    transition: all 0.1s ease;
+    background: #13131c;
+    color: var(--text);
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .calc-btn::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: white;
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+
+  .calc-btn:active::after { opacity: 0.05; }
+  .calc-btn:active { transform: scale(0.97); }
+
+  .calc-btn.op {
+    background: #1c1c2e;
+    color: var(--accent);
+    font-size: 22px;
+  }
+
+  .calc-btn.eq {
+    background: linear-gradient(135deg, var(--accent), #9d7cff);
+    color: white;
+    grid-column: span 1;
+    font-size: 24px;
+  }
+
+  .calc-btn.clear {
+    background: #1c1c2e;
+    color: var(--accent2);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .calc-btn.zero { grid-column: span 2; }
+
+  /* ─── SECRET ENTRY ─── */
+  #secret-entry {
+    background: linear-gradient(145deg, #0f0f1a, #13131f);
+    border-radius: 28px;
+    border: 1px solid var(--border);
+    box-shadow: 0 30px 80px rgba(0,0,0,0.9), 0 0 60px var(--glow);
+    padding: 40px 28px;
+    text-align: center;
+  }
+
+  .lock-icon {
+    width: 72px; height: 72px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px;
+    margin: 0 auto 24px;
+    box-shadow: 0 0 40px var(--glow);
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%,100% { box-shadow: 0 0 30px var(--glow); }
+    50% { box-shadow: 0 0 60px rgba(124,92,252,0.5); }
+  }
+
+  .secret-title {
+    font-size: 24px; font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 6px;
+  }
+
+  .secret-subtitle { font-size: 13px; color: var(--muted); margin-bottom: 32px; letter-spacing: 1px; }
+
+  .secret-tabs {
+    display: flex; gap: 8px; margin-bottom: 24px;
+    background: var(--surface2); border-radius: 12px; padding: 4px;
+  }
+
+  .secret-tab {
+    flex: 1; padding: 10px; border: none; cursor: pointer;
+    border-radius: 8px; font-family: 'Syne', sans-serif;
+    font-size: 13px; font-weight: 600; transition: all 0.2s;
+    background: transparent; color: var(--muted);
+  }
+
+  .secret-tab.active {
+    background: linear-gradient(135deg, var(--accent), #9d7cff);
+    color: white;
+    box-shadow: 0 4px 15px var(--glow);
+  }
+
+  .secret-input-wrap { position: relative; margin-bottom: 16px; }
+
+  .secret-input {
+    width: 100%; padding: 16px 20px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    color: var(--text);
+    font-size: 16px;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 3px;
+    outline: none;
+    transition: all 0.2s;
+    text-align: center;
+  }
+
+  .secret-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 20px var(--glow);
+    background: var(--surface3);
+  }
+
+  .secret-input.shake {
+    animation: shake 0.4s ease;
+    border-color: var(--danger);
+    box-shadow: 0 0 20px rgba(252,92,92,0.3);
+  }
+
+  @keyframes shake {
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-8px)}
+    40%{transform:translateX(8px)}
+    60%{transform:translateX(-6px)}
+    80%{transform:translateX(6px)}
+  }
+
+  .secret-btn {
+    width: 100%; padding: 16px;
+    background: linear-gradient(135deg, var(--accent), #9d7cff);
+    border: none; border-radius: 14px;
+    color: white; font-size: 16px; font-weight: 700;
+    font-family: 'Syne', sans-serif;
+    cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 8px 25px var(--glow);
+    letter-spacing: 1px;
+  }
+
+  .secret-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 35px var(--glow); }
+  .secret-btn:active { transform: translateY(0); }
+
+  .back-btn {
+    margin-top: 16px; background: transparent;
+    border: 1px solid var(--border); color: var(--muted);
+    box-shadow: none;
+  }
+
+  .back-btn:hover { border-color: var(--accent); color: var(--accent); box-shadow: none; transform: none; }
+
+  .attempt-warn {
+    font-size: 12px; color: var(--danger);
+    margin-top: 10px; min-height: 18px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* ─── SETUP SCREEN ─── */
+  #setup-screen {
+    background: linear-gradient(145deg, #0f0f1a, #13131f);
+    border-radius: 28px;
+    border: 1px solid var(--border);
+    box-shadow: 0 30px 80px rgba(0,0,0,0.9);
+    padding: 40px 28px;
+    text-align: center;
+  }
+
+  .setup-step { display: none; }
+  .setup-step.active { display: block; }
+
+  .setup-progress {
+    display: flex; gap: 6px; justify-content: center; margin-bottom: 32px;
+  }
+
+  .progress-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--surface3); transition: all 0.3s;
+  }
+
+  .progress-dot.done { background: var(--accent); box-shadow: 0 0 8px var(--glow); }
+  .progress-dot.active { background: var(--accent2); box-shadow: 0 0 8px rgba(252,92,125,0.5); width: 24px; border-radius: 4px; }
+
+  /* ─── VAULT ─── */
+  #vault-screen {
+    background: linear-gradient(145deg, #0c0c14, #10101a);
+    border-radius: 28px;
+    border: 1px solid var(--border);
+    box-shadow: 0 30px 80px rgba(0,0,0,0.9);
+    max-height: 90vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .vault-header {
+    padding: 20px 20px 0;
+    background: linear-gradient(180deg, rgba(124,92,252,0.08) 0%, transparent 100%);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .vault-title-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 16px;
+  }
+
+  .vault-logo {
+    font-size: 20px; font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
+  }
+
+  .vault-lock-btn {
+    width: 36px; height: 36px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 16px; transition: all 0.2s;
+  }
+
+  .vault-lock-btn:hover { background: var(--surface3); border-color: var(--accent2); }
+
+  .vault-nav {
+    display: flex; gap: 0;
+    overflow-x: auto; scrollbar-width: none;
+  }
+
+  .vault-nav::-webkit-scrollbar { display: none; }
+
+  .vault-nav-btn {
+    padding: 12px 16px; border: none; background: transparent;
+    color: var(--muted); font-family: 'Syne', sans-serif;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s; white-space: nowrap;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .vault-nav-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .vault-content {
+    flex: 1; overflow-y: auto; padding: 20px;
+    scrollbar-width: thin; scrollbar-color: var(--surface3) transparent;
+  }
+
+  /* ─── PANELS ─── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ADD BUTTON */
+  .add-fab {
+    position: sticky; bottom: 0;
+    display: flex; justify-content: flex-end;
+    padding: 8px 0;
+  }
+
+  .add-fab button {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; border-radius: 50px;
+    padding: 12px 22px;
+    color: white; font-size: 14px; font-weight: 700;
+    font-family: 'Syne', sans-serif;
+    cursor: pointer; display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 8px 25px var(--glow);
+    transition: all 0.2s;
+  }
+
+  .add-fab button:hover { transform: translateY(-2px); }
+
+  /* ─── NOTES ─── */
+  .note-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px;
+    margin-bottom: 12px; cursor: pointer;
+    transition: all 0.2s; position: relative;
+    overflow: hidden;
+  }
+
+  .note-card::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: linear-gradient(180deg, var(--accent), var(--accent2));
+    border-radius: 0 2px 2px 0;
+  }
+
+  .note-card:hover { border-color: rgba(124,92,252,0.4); transform: translateX(4px); }
+
+  .note-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+  .note-preview { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .note-date { font-size: 11px; color: var(--muted); margin-top: 8px; font-family: 'Space Mono', monospace; }
+
+  /* ─── MODAL ─── */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.85);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: flex-end; justify-content: center;
+    padding: 12px;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s;
+  }
+
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: linear-gradient(145deg, #15151f, #1a1a28);
+    border-radius: 24px 24px 20px 20px;
+    border: 1px solid var(--border);
+    width: 100%; max-width: 400px; max-height: 85vh;
+    overflow-y: auto;
+    padding: 24px;
+    transform: translateY(40px); transition: transform 0.3s;
+    box-shadow: 0 -20px 60px rgba(0,0,0,0.5);
+  }
+
+  .modal-overlay.open .modal { transform: translateY(0); }
+
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .modal-title { font-size: 18px; font-weight: 800; }
+  .modal-close {
+    width: 32px; height: 32px; background: var(--surface3);
+    border: none; border-radius: 50%; color: var(--muted);
+    font-size: 18px; cursor: pointer; display: flex;
+    align-items: center; justify-content: center; transition: all 0.2s;
+  }
+
+  .modal-close:hover { background: var(--danger); color: white; }
+
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 12px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; display: block; font-weight: 600; }
+
+  .form-input, .form-textarea, .form-select {
+    width: 100%; padding: 14px 16px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; color: var(--text);
+    font-size: 14px; font-family: 'Syne', sans-serif;
+    outline: none; transition: all 0.2s; resize: none;
+  }
+
+  .form-input:focus, .form-textarea:focus, .form-select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 15px var(--glow);
+    background: var(--surface3);
+  }
+
+  .form-textarea { min-height: 120px; }
+
+  .form-submit {
+    width: 100%; padding: 15px;
+    background: linear-gradient(135deg, var(--accent), #9d7cff);
+    border: none; border-radius: 12px;
+    color: white; font-size: 15px; font-weight: 700;
+    font-family: 'Syne', sans-serif; cursor: pointer;
+    box-shadow: 0 6px 20px var(--glow);
+    transition: all 0.2s; margin-top: 8px;
+  }
+
+  .form-submit:hover { transform: translateY(-2px); }
+
+  .delete-btn {
+    width: 100%; padding: 12px;
+    background: transparent; border: 1px solid rgba(252,92,92,0.3);
+    border-radius: 12px; color: var(--danger);
+    font-size: 14px; font-weight: 600;
+    font-family: 'Syne', sans-serif; cursor: pointer;
+    transition: all 0.2s; margin-top: 8px;
+  }
+
+  .delete-btn:hover { background: rgba(252,92,92,0.1); border-color: var(--danger); }
+
+  /* ─── PASSWORD CARDS ─── */
+  .pass-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px;
+    margin-bottom: 12px; cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; gap: 14px;
+  }
+
+  .pass-card:hover { border-color: rgba(124,92,252,0.4); }
+
+  .pass-icon {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+    box-shadow: 0 4px 12px var(--glow);
+  }
+
+  .pass-info { flex: 1; min-width: 0; }
+  .pass-site { font-size: 15px; font-weight: 700; }
+  .pass-user { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .pass-dots { font-size: 18px; color: var(--muted); letter-spacing: 2px; }
+
+  /* ─── PHOTO VAULT ─── */
+  .photo-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .photo-thumb {
+    aspect-ratio: 1; border-radius: 12px;
+    overflow: hidden; cursor: pointer; position: relative;
+    background: var(--surface2); border: 1px solid var(--border);
+    transition: all 0.2s;
+  }
+
+  .photo-thumb:hover { transform: scale(1.03); border-color: var(--accent); }
+
+  .photo-thumb img {
+    width: 100%; height: 100%; object-fit: cover;
+  }
+
+  .photo-thumb .photo-overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0);
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .photo-thumb:hover .photo-overlay { background: rgba(0,0,0,0.4); }
+
+  .photo-add-btn {
+    aspect-ratio: 1; border-radius: 12px;
+    border: 2px dashed var(--border);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 28px; color: var(--muted);
+    transition: all 0.2s; background: var(--surface);
+  }
+
+  .photo-add-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(124,92,252,0.05); }
+
+  /* ─── LINK CARDS ─── */
+  .link-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px;
+    margin-bottom: 12px; cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; gap: 14px;
+  }
+
+  .link-card:hover { border-color: rgba(124,92,252,0.4); }
+
+  .link-icon {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: var(--surface3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+  }
+
+  .link-info { flex: 1; min-width: 0; }
+  .link-title { font-size: 15px; font-weight: 700; }
+  .link-url { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+
+  /* ─── EMPTY STATE ─── */
+  .empty-state {
+    text-align: center; padding: 48px 20px;
+    color: var(--muted);
+  }
+
+  .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+  .empty-text { font-size: 15px; }
+
+  /* ─── TOAST ─── */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: linear-gradient(135deg, var(--surface2), var(--surface3));
+    border: 1px solid var(--border);
+    border-radius: 50px; padding: 12px 24px;
+    font-size: 14px; font-weight: 600;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+    z-index: 200; white-space: nowrap;
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ─── PASSWORD COPY ROW ─── */
+  .pass-view-row {
+    display: flex; gap: 8px; align-items: center;
+  }
+
+  .pass-view-row .form-input { flex: 1; }
+
+  .copy-btn {
+    padding: 14px 16px;
+    background: var(--surface3); border: 1px solid var(--border);
+    border-radius: 12px; color: var(--accent);
+    font-size: 18px; cursor: pointer; transition: all 0.2s;
+  }
+
+  .copy-btn:hover { background: rgba(124,92,252,0.15); border-color: var(--accent); }
+
+  .toggle-pass {
+    padding: 14px 16px;
+    background: var(--surface3); border: 1px solid var(--border);
+    border-radius: 12px; color: var(--muted);
+    font-size: 16px; cursor: pointer; transition: all 0.2s;
+  }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 2px; }
+
+  /* ─── PHOTO FULLSCREEN ─── */
+  .photo-fullscreen {
+    position: fixed; inset: 0; z-index: 300;
+    background: rgba(0,0,0,0.95);
+    display: none; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+
+  .photo-fullscreen.open { display: flex; }
+
+  .photo-fullscreen img {
+    max-width: 100%; max-height: 100%;
+    border-radius: 16px; object-fit: contain;
+  }
+
+  .photo-fullscreen-close {
+    position: absolute; top: 20px; right: 20px;
+    width: 40px; height: 40px;
+    background: rgba(255,255,255,0.1); border: none;
+    border-radius: 50%; color: white; font-size: 20px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .panel.active { animation: fadeInUp 0.3s ease; }
+</style>
+</head>
+<body>
+
+<div class="bg-mesh"></div>
+
+<!-- ════════ CALCULATOR ════════ -->
+<div class="screen" id="calc-screen">
+  <div class="calc-display">
+    <div class="calc-expression" id="calc-expr"></div>
+    <div class="calc-result" id="calc-result">0</div>
+    <div class="calc-secret-hint">enter code to unlock vault</div>
+  </div>
+  <div class="calc-buttons">
+    <button class="calc-btn clear" onclick="calcClear()">AC</button>
+    <button class="calc-btn clear" onclick="calcToggleSign()">+/−</button>
+    <button class="calc-btn clear" onclick="calcPercent()">%</button>
+    <button class="calc-btn op" onclick="calcOp('/')">÷</button>
+
+    <button class="calc-btn" onclick="calcNum('7')">7</button>
+    <button class="calc-btn" onclick="calcNum('8')">8</button>
+    <button class="calc-btn" onclick="calcNum('9')">9</button>
+    <button class="calc-btn op" onclick="calcOp('*')">×</button>
+
+    <button class="calc-btn" onclick="calcNum('4')">4</button>
+    <button class="calc-btn" onclick="calcNum('5')">5</button>
+    <button class="calc-btn" onclick="calcNum('6')">6</button>
+    <button class="calc-btn op" onclick="calcOp('-')">−</button>
+
+    <button class="calc-btn" onclick="calcNum('1')">1</button>
+    <button class="calc-btn" onclick="calcNum('2')">2</button>
+    <button class="calc-btn" onclick="calcNum('3')">3</button>
+    <button class="calc-btn op" onclick="calcOp('+')">+</button>
+
+    <button class="calc-btn zero" onclick="calcNum('0')">0</button>
+    <button class="calc-btn" onclick="calcDot()">.</button>
+    <button class="calc-btn eq" onclick="calcEqual()">=</button>
+  </div>
+</div>
+
+<!-- ════════ SECRET ENTRY ════════ -->
+<div class="screen hidden" id="secret-entry">
+  <div class="lock-icon">🔐</div>
+  <div class="secret-title">Secret Vault</div>
+  <div class="secret-subtitle">ENTER YOUR CREDENTIALS</div>
+
+  <div class="secret-tabs">
+    <button class="secret-tab active" onclick="switchAuthTab('pin')" id="tab-pin">🔢 PIN</button>
+    <button class="secret-tab" onclick="switchAuthTab('pass')" id="tab-pass">🔤 Password</button>
+  </div>
+
+  <div id="auth-pin-form">
+    <div class="secret-input-wrap">
+      <input type="password" class="secret-input" id="pin-input" maxlength="6" placeholder="••••••" inputmode="numeric">
+    </div>
+  </div>
+
+  <div id="auth-pass-form" style="display:none">
+    <div class="secret-input-wrap">
+      <input type="password" class="secret-input" id="pass-input" placeholder="Enter password">
+    </div>
+  </div>
+
+  <div class="attempt-warn" id="attempt-warn"></div>
+
+  <button class="secret-btn" onclick="tryUnlock()">🔓 Unlock Vault</button>
+  <button class="secret-btn back-btn" onclick="goBack()">← Back</button>
+</div>
+
+<!-- ════════ SETUP SCREEN ════════ -->
+<div class="screen hidden" id="setup-screen">
+  <div style="text-align:center; margin-bottom: 24px;">
+    <div class="lock-icon" style="width:60px;height:60px;font-size:26px">🛡️</div>
+    <div class="secret-title">First Time Setup</div>
+    <div class="secret-subtitle">SECURE YOUR VAULT</div>
+  </div>
+
+  <div class="setup-progress">
+    <div class="progress-dot active" id="dot-0"></div>
+    <div class="progress-dot" id="dot-1"></div>
+    <div class="progress-dot" id="dot-2"></div>
+  </div>
+
+  <!-- Step 0: Secret Code -->
+  <div class="setup-step active" id="step-0">
+    <div style="margin-bottom:20px">
+      <div class="form-label">Secret Calculator Code</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:12px">Type this on calculator to open vault (e.g. <strong style="color:var(--accent)">1234=</strong>)</div>
+      <input type="text" class="form-input" id="setup-secret-code" placeholder="e.g. 1234" style="text-align:center;letter-spacing:4px">
+    </div>
+    <button class="form-submit" onclick="setupNext(0)">Continue →</button>
+  </div>
+
+  <!-- Step 1: PIN -->
+  <div class="setup-step" id="step-1">
+    <div style="margin-bottom:20px">
+      <div class="form-label">Set PIN (4-6 digits)</div>
+      <input type="password" class="form-input" id="setup-pin" placeholder="••••••" inputmode="numeric" maxlength="6" style="text-align:center;letter-spacing:4px">
+      <div style="height:12px"></div>
+      <div class="form-label">Confirm PIN</div>
+      <input type="password" class="form-input" id="setup-pin2" placeholder="••••••" inputmode="numeric" maxlength="6" style="text-align:center;letter-spacing:4px">
+    </div>
+    <button class="form-submit" onclick="setupNext(1)">Continue →</button>
+  </div>
+
+  <!-- Step 2: Password -->
+  <div class="setup-step" id="step-2">
+    <div style="margin-bottom:20px">
+      <div class="form-label">Set Master Password</div>
+      <input type="password" class="form-input" id="setup-pw" placeholder="Strong password">
+      <div style="height:12px"></div>
+      <div class="form-label">Confirm Password</div>
+      <input type="password" class="form-input" id="setup-pw2" placeholder="Confirm password">
+    </div>
+    <button class="form-submit" onclick="setupNext(2)">🔐 Create Vault</button>
+  </div>
+</div>
+
+<!-- ════════ VAULT ════════ -->
+<div class="screen hidden" id="vault-screen">
+  <div class="vault-header">
+    <div class="vault-title-row">
+      <div class="vault-logo">🔐 SecretVault</div>
+      <div class="vault-lock-btn" onclick="lockVault()" title="Lock">🔒</div>
+    </div>
+    <div class="vault-nav">
+      <button class="vault-nav-btn active" onclick="switchTab('notes')" id="tab-notes">📝 Notes</button>
+      <button class="vault-nav-btn" onclick="switchTab('photos')" id="tab-photos">🖼️ Photos</button>
+      <button class="vault-nav-btn" onclick="switchTab('passwords')" id="tab-passwords">🔑 Passwords</button>
+      <button class="vault-nav-btn" onclick="switchTab('links')" id="tab-links">🔗 Links</button>
+    </div>
+  </div>
+
+  <div class="vault-content">
+    <!-- NOTES PANEL -->
+    <div class="panel active" id="panel-notes">
+      <div id="notes-list"></div>
+      <div class="add-fab"><button onclick="openNoteModal()">＋ Add Note</button></div>
+    </div>
+
+    <!-- PHOTOS PANEL -->
+    <div class="panel" id="panel-photos">
+      <div class="photo-grid" id="photo-grid">
+        <div class="photo-add-btn" onclick="document.getElementById('photo-upload').click()">＋</div>
+        <input type="file" id="photo-upload" accept="image/*" multiple style="display:none" onchange="handlePhotoUpload(event)">
+      </div>
+    </div>
+
+    <!-- PASSWORDS PANEL -->
+    <div class="panel" id="panel-passwords">
+      <div id="passwords-list"></div>
+      <div class="add-fab"><button onclick="openPassModal()">＋ Add Password</button></div>
+    </div>
+
+    <!-- LINKS PANEL -->
+    <div class="panel" id="panel-links">
+      <div id="links-list"></div>
+      <div class="add-fab"><button onclick="openLinkModal()">＋ Add Link</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ MODALS ════════ -->
+
+<!-- Note Modal -->
+<div class="modal-overlay" id="modal-note">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="note-modal-title">📝 New Note</div>
+      <button class="modal-close" onclick="closeModal('modal-note')">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Title</label>
+      <input type="text" class="form-input" id="note-title-inp" placeholder="Note title">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Content</label>
+      <textarea class="form-textarea" id="note-content-inp" placeholder="Write your secret note..."></textarea>
+    </div>
+    <button class="form-submit" onclick="saveNote()">💾 Save Note</button>
+    <button class="delete-btn" id="note-delete-btn" onclick="deleteNote()" style="display:none">🗑️ Delete</button>
+  </div>
+</div>
+
+<!-- Password Modal -->
+<div class="modal-overlay" id="modal-pass">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="pass-modal-title">🔑 New Password</div>
+      <button class="modal-close" onclick="closeModal('modal-pass')">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Site / App Name</label>
+      <input type="text" class="form-input" id="pass-site-inp" placeholder="e.g. Facebook">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Username / Email</label>
+      <input type="text" class="form-input" id="pass-user-inp" placeholder="username@email.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <div class="pass-view-row">
+        <input type="password" class="form-input" id="pass-pw-inp" placeholder="••••••••">
+        <button class="toggle-pass" onclick="togglePassView('pass-pw-inp')">👁️</button>
+        <button class="copy-btn" onclick="copyField('pass-pw-inp')">📋</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Note (optional)</label>
+      <input type="text" class="form-input" id="pass-note-inp" placeholder="Extra info">
+    </div>
+    <button class="form-submit" onclick="savePass()">💾 Save Password</button>
+    <button class="delete-btn" id="pass-delete-btn" onclick="deletePass()" style="display:none">🗑️ Delete</button>
+  </div>
+</div>
+
+<!-- Link Modal -->
+<div class="modal-overlay" id="modal-link">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="link-modal-title">🔗 New Link</div>
+      <button class="modal-close" onclick="closeModal('modal-link')">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Title</label>
+      <input type="text" class="form-input" id="link-title-inp" placeholder="Link title">
+    </div>
+    <div class="form-group">
+      <label class="form-label">URL</label>
+      <input type="url" class="form-input" id="link-url-inp" placeholder="https://...">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Category</label>
+      <select class="form-select" id="link-cat-inp">
+        <option value="🌐">🌐 Website</option>
+        <option value="📺">📺 Video</option>
+        <option value="📰">📰 Article</option>
+        <option value="🛒">🛒 Shopping</option>
+        <option value="💬">💬 Social</option>
+        <option value="📁">📁 File</option>
+        <option value="⭐">⭐ Favourite</option>
+      </select>
+    </div>
+    <button class="form-submit" onclick="saveLink()">💾 Save Link</button>
+    <button class="delete-btn" id="link-delete-btn" onclick="deleteLink()" style="display:none">🗑️ Delete</button>
+  </div>
+</div>
+
+<!-- Photo Fullscreen -->
+<div class="photo-fullscreen" id="photo-fullscreen" onclick="closePhotoFS()">
+  <button class="photo-fullscreen-close">×</button>
+  <img id="photo-fs-img" src="" alt="">
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════
+//  STATE
+// ═══════════════════════════════
+const DB_KEY = 'sv_data_v2';
+let db = { notes:[], photos:[], passwords:[], links:[] };
+let editIndex = { notes:null, passwords:null, links:null };
+let authAttempts = 0;
+const MAX_ATTEMPTS = 5;
+
+function loadDB() {
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    if (raw) db = JSON.parse(raw);
+  } catch(e) {}
+}
+
+function saveDB() {
+  localStorage.setItem(DB_KEY, JSON.stringify(db));
+}
+
+function getConfig() {
+  try {
+    const raw = localStorage.getItem('sv_config');
+    return raw ? JSON.parse(raw) : null;
+  } catch(e) { return null; }
+}
+
+function saveConfig(cfg) {
+  localStorage.setItem('sv_config', JSON.stringify(cfg));
+}
+
+// ═══════════════════════════════
+//  CALCULATOR
+// ═══════════════════════════════
+let calcDisplay = '0';
+let calcExpr = '';
+let calcOperand = null;
+let calcOperator = null;
+let calcNewNum = false;
+let secretBuffer = '';
+
+function updateCalcDisplay() {
+  const r = document.getElementById('calc-result');
+  r.textContent = calcDisplay;
+}
+
+function calcNum(n) {
+  if (calcNewNum) { calcDisplay = n; calcNewNum = false; }
+  else { calcDisplay = calcDisplay === '0' ? n : calcDisplay + n; }
+  secretBuffer += n;
+  checkSecret();
+  updateCalcDisplay();
+}
+
+function calcOp(op) {
+  calcOperand = parseFloat(calcDisplay);
+  calcOperator = op;
+  calcExpr = calcDisplay + ' ' + {'+':'+','-':'−','*':'×','/':'÷'}[op];
+  document.getElementById('calc-expr').textContent = calcExpr;
+  calcNewNum = true;
+  secretBuffer = '';
+}
+
+function calcEqual() {
+  const cfg = getConfig();
+  if (cfg && secretBuffer === cfg.secretCode) {
+    openSecretEntry();
+    return;
+  }
+  if (calcOperand !== null && calcOperator) {
+    const cur = parseFloat(calcDisplay);
+    let res;
+    switch(calcOperator) {
+      case '+': res = calcOperand + cur; break;
+      case '-': res = calcOperand - cur; break;
+      case '*': res = calcOperand * cur; break;
+      case '/': res = cur !== 0 ? calcOperand / cur : 'Error'; break;
+    }
+    calcDisplay = typeof res === 'number' ? String(parseFloat(res.toFixed(10))) : res;
+    calcExpr = '';
+    document.getElementById('calc-expr').textContent = '';
+    calcOperand = null; calcOperator = null; calcNewNum = true;
+    const r = document.getElementById('calc-result');
+    r.classList.add('pulse');
+    setTimeout(() => r.classList.remove('pulse'), 200);
+  }
+  secretBuffer = '';
+  updateCalcDisplay();
+}
+
+function calcClear() {
+  calcDisplay = '0'; calcExpr = '';
+  calcOperand = null; calcOperator = null; calcNewNum = false;
+  secretBuffer = '';
+  document.getElementById('calc-expr').textContent = '';
+  updateCalcDisplay();
+}
+
+function calcToggleSign() {
+  calcDisplay = String(parseFloat(calcDisplay) * -1);
+  updateCalcDisplay();
+}
+
+function calcPercent() {
+  calcDisplay = String(parseFloat(calcDisplay) / 100);
+  updateCalcDisplay();
+}
+
+function calcDot() {
+  if (!calcDisplay.includes('.')) { calcDisplay += '.'; updateCalcDisplay(); }
+}
+
+function checkSecret() {
+  const cfg = getConfig();
+  if (!cfg) {
+    // first time: any 4+ digit number triggers setup
+    if (secretBuffer.length >= 4) {
+      showScreen('setup-screen');
+      secretBuffer = '';
+    }
+  }
+}
+
+// ═══════════════════════════════
+//  SCREEN MANAGEMENT
+// ═══════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+function goBack() {
+  showScreen('calc-screen');
+  calcClear();
+}
+
+// ═══════════════════════════════
+//  AUTH
+// ═══════════════════════════════
+let currentAuthTab = 'pin';
+
+function openSecretEntry() {
+  showScreen('secret-entry');
+  authAttempts = 0;
+  document.getElementById('attempt-warn').textContent = '';
+  document.getElementById('pin-input').value = '';
+  document.getElementById('pass-input').value = '';
+}
+
+function switchAuthTab(tab) {
+  currentAuthTab = tab;
+  document.getElementById('tab-pin').classList.toggle('active', tab === 'pin');
+  document.getElementById('tab-pass').classList.toggle('active', tab === 'pass');
+  document.getElementById('auth-pin-form').style.display = tab === 'pin' ? '' : 'none';
+  document.getElementById('auth-pass-form').style.display = tab === 'pass' ? '' : 'none';
+}
+
+function tryUnlock() {
+  const cfg = getConfig();
+  if (!cfg) return;
+
+  let ok = false;
+  if (currentAuthTab === 'pin') {
+    ok = document.getElementById('pin-input').value === cfg.pin;
+  } else {
+    ok = document.getElementById('pass-input').value === cfg.password;
+  }
+
+  if (ok) {
+    authAttempts = 0;
+    loadDB();
+    showScreen('vault-screen');
+    renderAll();
+    switchTab('notes');
+  } else {
+    authAttempts++;
+    const inp = document.getElementById(currentAuthTab === 'pin' ? 'pin-input' : 'pass-input');
+    inp.value = '';
+    inp.classList.add('shake');
+    setTimeout(() => inp.classList.remove('shake'), 400);
+    const left = MAX_ATTEMPTS - authAttempts;
+    if (left > 0) {
+      document.getElementById('attempt-warn').textContent = `❌ Wrong! ${left} attempts left`;
+    } else {
+      document.getElementById('attempt-warn').textContent = '🚨 Too many attempts!';
+      setTimeout(goBack, 1500);
+      authAttempts = 0;
+    }
+  }
+}
+
+// ═══════════════════════════════
+//  SETUP
+// ═══════════════════════════════
+let setupData = {};
+let currentStep = 0;
+
+function setupNext(step) {
+  if (step === 0) {
+    const code = document.getElementById('setup-secret-code').value.trim();
+    if (code.length < 2) { showToast('❌ Enter at least 2 characters'); return; }
+    setupData.secretCode = code;
+    goToStep(1);
+  } else if (step === 1) {
+    const pin = document.getElementById('setup-pin').value;
+    const pin2 = document.getElementById('setup-pin2').value;
+    if (pin.length < 4) { showToast('❌ PIN must be 4-6 digits'); return; }
+    if (pin !== pin2) { showToast('❌ PINs do not match'); return; }
+    setupData.pin = pin;
+    goToStep(2);
+  } else if (step === 2) {
+    const pw = document.getElementById('setup-pw').value;
+    const pw2 = document.getElementById('setup-pw2').value;
+    if (pw.length < 4) { showToast('❌ Password too short'); return; }
+    if (pw !== pw2) { showToast('❌ Passwords do not match'); return; }
+    setupData.password = pw;
+    saveConfig(setupData);
+    loadDB();
+    showScreen('vault-screen');
+    renderAll();
+    showToast('✅ Vault created! Stay safe 🔐');
+  }
+}
+
+function goToStep(n) {
+  document.getElementById(`step-${currentStep}`).classList.remove('active');
+  document.getElementById(`dot-${currentStep}`).classList.remove('active');
+  document.getElementById(`dot-${currentStep}`).classList.add('done');
+  currentStep = n;
+  document.getElementById(`step-${n}`).classList.add('active');
+  document.getElementById(`dot-${n}`).classList.add('active');
+}
+
+// ═══════════════════════════════
+//  VAULT NAV
+// ═══════════════════════════════
+function switchTab(tab) {
+  ['notes','photos','passwords','links'].forEach(t => {
+    document.getElementById(`panel-${t}`).classList.toggle('active', t === tab);
+    document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
+  });
+}
+
+function lockVault() {
+  showScreen('calc-screen');
+  calcClear();
+  showToast('🔒 Vault locked');
+}
+
+// ═══════════════════════════════
+//  RENDER
+// ═══════════════════════════════
+function renderAll() { renderNotes(); renderPasswords(); renderLinks(); renderPhotos(); }
+
+function renderNotes() {
+  const el = document.getElementById('notes-list');
+  if (!db.notes.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">📝</div><div class="empty-text">No secret notes yet</div></div>'; return; }
+  el.innerHTML = db.notes.map((n,i) => `
+    <div class="note-card" onclick="openNoteModal(${i})">
+      <div class="note-title">${escHtml(n.title)}</div>
+      <div class="note-preview">${escHtml(n.content)}</div>
+      <div class="note-date">${n.date}</div>
+    </div>`).join('');
+}
+
+function renderPasswords() {
+  const el = document.getElementById('passwords-list');
+  if (!db.passwords.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">🔑</div><div class="empty-text">No passwords saved yet</div></div>'; return; }
+  el.innerHTML = db.passwords.map((p,i) => `
+    <div class="pass-card" onclick="openPassModal(${i})">
+      <div class="pass-icon">${p.site.charAt(0).toUpperCase()}</div>
+      <div class="pass-info">
+        <div class="pass-site">${escHtml(p.site)}</div>
+        <div class="pass-user">${escHtml(p.username)}</div>
+      </div>
+      <div class="pass-dots">•••</div>
+    </div>`).join('');
+}
+
+function renderLinks() {
+  const el = document.getElementById('links-list');
+  if (!db.links.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">🔗</div><div class="empty-text">No links saved yet</div></div>'; return; }
+  el.innerHTML = db.links.map((l,i) => `
+    <div class="link-card" onclick="openLinkModal(${i})">
+      <div class="link-icon">${l.category}</div>
+      <div class="link-info">
+        <div class="link-title">${escHtml(l.title)}</div>
+        <div class="link-url">${escHtml(l.url)}</div>
+      </div>
+    </div>`).join('');
+}
+
+function renderPhotos() {
+  const grid = document.getElementById('photo-grid');
+  const addBtn = `<div class="photo-add-btn" onclick="document.getElementById('photo-upload').click()">＋</div><input type="file" id="photo-upload" accept="image/*" multiple style="display:none" onchange="handlePhotoUpload(event)">`;
+  if (!db.photos.length) { grid.innerHTML = addBtn; return; }
+  grid.innerHTML = db.photos.map((p,i) => `
+    <div class="photo-thumb" onclick="openPhotoFS('${p}')">
+      <img src="${p}" alt="">
+      <div class="photo-overlay">🔍</div>
+    </div>`).join('') + addBtn;
+}
+
+// ═══════════════════════════════
+//  NOTES CRUD
+// ═══════════════════════════════
+function openNoteModal(idx=null) {
+  editIndex.notes = idx;
+  document.getElementById('note-modal-title').textContent = idx === null ? '📝 New Note' : '📝 Edit Note';
+  document.getElementById('note-title-inp').value = idx !== null ? db.notes[idx].title : '';
+  document.getElementById('note-content-inp').value = idx !== null ? db.notes[idx].content : '';
+  document.getElementById('note-delete-btn').style.display = idx !== null ? '' : 'none';
+  openModal('modal-note');
+}
+
+function saveNote() {
+  const t = document.getElementById('note-title-inp').value.trim();
+  const c = document.getElementById('note-content-inp').value.trim();
+  if (!t) { showToast('❌ Title required'); return; }
+  const note = { title:t, content:c, date: new Date().toLocaleDateString('en-GB') };
+  if (editIndex.notes !== null) { db.notes[editIndex.notes] = note; }
+  else { db.notes.unshift(note); }
+  saveDB(); renderNotes();
+  closeModal('modal-note');
+  showToast('✅ Note saved');
+}
+
+function deleteNote() {
+  if (editIndex.notes === null) return;
+  db.notes.splice(editIndex.notes, 1);
+  saveDB(); renderNotes();
+  closeModal('modal-note');
+  showToast('🗑️ Note deleted');
+}
+
+// ═══════════════════════════════
+//  PASSWORDS CRUD
+// ═══════════════════════════════
+function openPassModal(idx=null) {
+  editIndex.passwords = idx;
+  document.getElementById('pass-modal-title').textContent = idx === null ? '🔑 New Password' : '🔑 Edit Password';
+  document.getElementById('pass-site-inp').value = idx !== null ? db.passwords[idx].site : '';
+  document.getElementById('pass-user-inp').value = idx !== null ? db.passwords[idx].username : '';
+  document.getElementById('pass-pw-inp').value = idx !== null ? db.passwords[idx].password : '';
+  document.getElementById('pass-note-inp').value = idx !== null ? (db.passwords[idx].note||'') : '';
+  document.getElementById('pass-delete-btn').style.display = idx !== null ? '' : 'none';
+  openModal('modal-pass');
+}
+
+function savePass() {
+  const site = document.getElementById('pass-site-inp').value.trim();
+  const user = document.getElementById('pass-user-inp').value.trim();
+  const pw = document.getElementById('pass-pw-inp').value;
+  if (!site || !pw) { showToast('❌ Site & password required'); return; }
+  const entry = { site, username:user, password:pw, note: document.getElementById('pass-note-inp').value };
+  if (editIndex.passwords !== null) { db.passwords[editIndex.passwords] = entry; }
+  else { db.passwords.unshift(entry); }
+  saveDB(); renderPasswords();
+  closeModal('modal-pass');
+  showToast('✅ Password saved');
+}
+
+function deletePass() {
+  if (editIndex.passwords === null) return;
+  db.passwords.splice(editIndex.passwords, 1);
+  saveDB(); renderPasswords();
+  closeModal('modal-pass');
+  showToast('🗑️ Password deleted');
+}
+
+// ═══════════════════════════════
+//  LINKS CRUD
+// ═══════════════════════════════
+function openLinkModal(idx=null) {
+  editIndex.links = idx;
+  document.getElementById('link-modal-title').textContent = idx === null ? '🔗 New Link' : '🔗 Edit Link';
+  document.getElementById('link-title-inp').value = idx !== null ? db.links[idx].title : '';
+  document.getElementById('link-url-inp').value = idx !== null ? db.links[idx].url : '';
+  document.getElementById('link-cat-inp').value = idx !== null ? db.links[idx].category : '🌐';
+  document.getElementById('link-delete-btn').style.display = idx !== null ? '' : 'none';
+  openModal('modal-link');
+}
+
+function saveLink() {
+  const title = document.getElementById('link-title-inp').value.trim();
+  const url = document.getElementById('link-url-inp').value.trim();
+  const cat = document.getElementById('link-cat-inp').value;
+  if (!title || !url) { showToast('❌ Title & URL required'); return; }
+  const entry = { title, url, category:cat };
+  if (editIndex.links !== null) { db.links[editIndex.links] = entry; }
+  else { db.links.unshift(entry); }
+  saveDB(); renderLinks();
+  closeModal('modal-link');
+  showToast('✅ Link saved');
+}
+
+function deleteLink() {
+  if (editIndex.links === null) return;
+  db.links.splice(editIndex.links, 1);
+  saveDB(); renderLinks();
+  closeModal('modal-link');
+  showToast('🗑️ Link deleted');
+}
+
+// ═══════════════════════════════
+//  PHOTOS
+// ═══════════════════════════════
+function handlePhotoUpload(e) {
+  const files = Array.from(e.target.files);
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      db.photos.push(ev.target.result);
+      saveDB(); renderPhotos();
+    };
+    reader.readAsDataURL(file);
+  });
+  e.target.value = '';
+  showToast(`✅ ${files.length} photo(s) added`);
+}
+
+function openPhotoFS(src) {
+  document.getElementById('photo-fs-img').src = src;
+  document.getElementById('photo-fullscreen').classList.add('open');
+}
+
+function closePhotoFS() {
+  document.getElementById('photo-fullscreen').classList.remove('open');
+}
+
+// ═══════════════════════════════
+//  MODAL HELPERS
+// ═══════════════════════════════
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function togglePassView(id) {
+  const inp = document.getElementById(id);
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+function copyField(id) {
+  const val = document.getElementById(id).value;
+  navigator.clipboard.writeText(val).then(() => showToast('📋 Copied!'));
+}
+
+// ═══════════════════════════════
+//  TOAST
+// ═══════════════════════════════
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ═══════════════════════════════
+//  UTILS
+// ═══════════════════════════════
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+// ═══════════════════════════════
+//  INIT
+// ═══════════════════════════════
+(function init() {
+  const cfg = getConfig();
+  if (!cfg) {
+    // First time: show calculator, setup triggers on typing
+    showScreen('calc-screen');
+  } else {
+    showScreen('calc-screen');
+  }
+})();
+</script>
+</body>
+</html>
